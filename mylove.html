@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>เก็บแต้มให้แฟน 💖</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-pink-100 flex items-center justify-center min-h-screen p-4">
+
+<div class="bg-white p-6 rounded-2xl shadow-xl w-full max-w-md">
+  <h1 class="text-2xl font-bold text-center mb-2 text-pink-600">💖 ภารกิจดูแลตัวเอง</h1>
+  <p class="text-center mb-4 text-lg">แต้มทั้งหมด: <b id="point" class="text-purple-600">0</b></p>
+
+  <div class="space-y-3 mb-4">
+    <label class="flex items-center space-x-2 cursor-pointer">
+      <input type="checkbox" id="cream" class="w-5 h-5 text-pink-500">
+      <span class="text-lg">ทาครีมก่อนนอน</span>
+    </label>
+    <label class="flex items-center space-x-2 cursor-pointer">
+      <input type="checkbox" id="serum" class="w-5 h-5 text-pink-500">
+      <span class="text-lg">ทาเซรั่ม</span>
+    </label>
+    <label class="flex items-center space-x-2 cursor-pointer">
+      <input type="checkbox" id="exercise" class="w-5 h-5 text-pink-500">
+      <span class="text-lg">ออกกำลังกาย</span>
+    </label>
+    <label class="flex items-center space-x-2 cursor-pointer">
+      <input type="checkbox" id="face" class="w-5 h-5 text-pink-500">
+      <span class="text-lg">บริหารใบหน้า</span>
+    </label>
+  </div>
+
+  <button onclick="saveDay()" class="w-full bg-pink-500 hover:bg-pink-600 text-white py-3 rounded-xl font-bold transition">
+    บันทึกวันนี้
+  </button>
+
+  <hr class="my-4">
+
+  <button onclick="randomReward()" class="w-full bg-purple-500 hover:bg-purple-600 text-white py-3 rounded-xl font-bold transition">
+    🎲 สุ่มรางวัล (1 แต้ม)
+  </button>
+
+  <p id="msg" class="text-center mt-4 font-bold text-lg"></p>
+</div>
+
+<!-- วงล้อหมุน -->
+<div id="wheelContainer" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+  <div class="bg-white p-6 rounded-2xl relative max-w-md mx-4">
+    <button onclick="closeWheel()" class="absolute top-2 right-2 text-3xl text-gray-600 hover:text-gray-800 w-8 h-8">×</button>
+    <canvas id="wheel" width="400" height="400"></canvas>
+    <p id="wheelResult" class="text-center mt-4 font-bold text-xl text-purple-600"></p>
+  </div>
+</div>
+
+<script>
+// ===== โหลดข้อมูล =====
+let point = parseInt(localStorage.getItem('point')) || 0;
+
+document.getElementById('point').innerText = point;
+
+// ===== บันทึกกิจกรรม =====
+function saveDay() {
+  const cream = document.getElementById('cream');
+  const serum = document.getElementById('serum');
+  const exercise = document.getElementById('exercise');
+  const face = document.getElementById('face');
+
+  if (cream.checked && serum.checked && exercise.checked && face.checked) {
+    point++;
+    localStorage.setItem('point', point);
+    document.getElementById('point').innerText = point;
+    show('🎉 ทำครบทุกอย่าง ได้ 1 แต้ม!');
+    
+    // รีเซ็ต checkbox
+    cream.checked = false;
+    serum.checked = false;
+    exercise.checked = false;
+    face.checked = false;
+  } else {
+    show('⚠️ ต้องทำให้ครบทุกกิจกรรม');
+  }
+}
+
+// ===== สุ่มรางวัล =====
+const rewards = [
+  {name: 'แฟนจุ๊บ 💋', weight: 40, color: '#ff6b9d'},
+  {name: 'แฟนบอกรัก ❤️', weight: 30, color: '#c44569'},
+  {name: 'แฟนหอมแก้ม 😊', weight: 15, color: '#ffa502'},
+  {name: 'ร้องเพลงให้ฟัง 🎶', weight: 10, color: '#a29bfe'},
+  {name: 'ได้รูปแฟน 1 รูป 📸', weight: 5, color: '#fd79a8'}
+];
+
+let spinning = false;
+
+function randomReward() {
+  if (point <= 0) {
+    show('❌ แต้มไม่พอ');
+    return;
+  }
+
+  if (spinning) return;
+
+  point--;
+  localStorage.setItem('point', point);
+  document.getElementById('point').innerText = point;
+
+  const container = document.getElementById('wheelContainer');
+  container.classList.remove('hidden');
+  container.classList.add('flex');
+  document.getElementById('wheelResult').innerText = '';
+  
+  setTimeout(() => spinWheel(), 100);
+}
+
+function spinWheel() {
+  spinning = true;
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  
+  // คำนวณมุมของแต่ละส่วน
+  const total = rewards.reduce((s, r) => s + r.weight, 0);
+  let angles = [];
+  let currentAngle = 0;
+  
+  rewards.forEach(r => {
+    const angle = (r.weight / total) * Math.PI * 2;
+    angles.push({...r, startAngle: currentAngle, endAngle: currentAngle + angle});
+    currentAngle += angle;
+  });
+  
+  // สุ่มผลลัพธ์
+  let rand = Math.random() * total;
+  let selectedIndex = 0;
+  let sum = 0;
+  
+  for (let i = 0; i < rewards.length; i++) {
+    sum += rewards[i].weight;
+    if (rand < sum) {
+      selectedIndex = i;
+      break;
+    }
+  }
+  
+  // หมุนวงล้อ
+  const selectedAngle = (angles[selectedIndex].startAngle + angles[selectedIndex].endAngle) / 2;
+  const spinRotations = 5 + Math.random() * 3;
+  const totalRotation = spinRotations * Math.PI * 2 + (Math.PI * 2 - selectedAngle) + Math.PI / 2;
+  const duration = 4000;
+  const startTime = Date.now();
+  let rotation = 0;
+  
+  function animate() {
+    const now = Date.now();
+    const elapsed = now - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    
+    // Easing function
+    const easeOut = 1 - Math.pow(1 - progress, 3);
+    rotation = easeOut * totalRotation;
+    
+    drawWheel(ctx, angles, rotation);
+    
+    if (progress < 1) {
+      requestAnimationFrame(animate);
+    } else {
+      spinning = false;
+      document.getElementById('wheelResult').innerText = '🎁 ' + rewards[selectedIndex].name;
+    }
+  }
+  
+  animate();
+}
+
+function drawWheel(ctx, angles, rotation) {
+  const centerX = 200;
+  const centerY = 200;
+  const radius = 180;
+  
+  ctx.clearRect(0, 0, 400, 400);
+  ctx.save();
+  ctx.translate(centerX, centerY);
+  ctx.rotate(rotation);
+  
+  // วาดแต่ละส่วน
+  angles.forEach((segment) => {
+    ctx.beginPath();
+    ctx.fillStyle = segment.color;
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, radius, segment.startAngle, segment.endAngle);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    
+    // เขียนข้อความ
+    ctx.save();
+    const textAngle = (segment.startAngle + segment.endAngle) / 2;
+    ctx.rotate(textAngle);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 16px Arial';
+    ctx.shadowColor = 'rgba(0,0,0,0.5)';
+    ctx.shadowBlur = 4;
+    ctx.fillText(segment.name, radius * 0.65, 5);
+    ctx.restore();
+  });
+  
+  ctx.restore();
+  
+  // วงกลมตรงกลาง
+  ctx.beginPath();
+  ctx.fillStyle = '#fff';
+  ctx.arc(centerX, centerY, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#e74c3c';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  
+  // เขียน SPIN
+  ctx.fillStyle = '#e74c3c';
+  ctx.font = 'bold 14px Arial';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SPIN', centerX, centerY);
+}
+
+function closeWheel() {
+  if (!spinning) {
+    const container = document.getElementById('wheelContainer');
+    container.classList.add('hidden');
+    container.classList.remove('flex');
+  }
+}
+
+function show(text) {
+  const msg = document.getElementById('msg');
+  msg.innerText = text;
+  setTimeout(() => {
+    msg.innerText = '';
+  }, 3000);
+}
+</script>
+
+</body>
+</html>
